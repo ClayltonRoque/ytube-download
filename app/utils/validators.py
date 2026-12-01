@@ -33,6 +33,13 @@ def is_spotify_url(value: str) -> bool:
 
 
 def validate_spotify_track_url(value: str) -> str:
+    kind, spotify_id = validate_spotify_url(value)
+    if kind != "track":
+        raise ValueError("Use o link de uma faixa individual do Spotify.")
+    return spotify_id
+
+
+def validate_spotify_url(value: str) -> tuple[str, str]:
     if not isinstance(value, str):
         raise ValueError("Informe uma URL válida de faixa do Spotify.")
 
@@ -63,15 +70,18 @@ def validate_spotify_track_url(value: str) -> str:
         segments = segments[1:]
     if (
         len(segments) != 2
-        or segments[0] != "track"
+        or segments[0] not in {"track", "playlist"}
         or _SPOTIFY_TRACK_ID_PATTERN.fullmatch(segments[1]) is None
     ):
-        raise ValueError(
-            "Use o link de uma faixa individual do Spotify; "
-            "álbuns e playlists não são suportados."
-        )
+        raise ValueError("Use o link de uma faixa ou playlist do Spotify.")
+    return segments[0], segments[1]
 
-    return segments[1]
+
+def is_spotify_playlist_url(value: str) -> bool:
+    try:
+        return validate_spotify_url(value)[0] == "playlist"
+    except ValueError:
+        return False
 
 
 def validate_youtube_url(value: str) -> str:

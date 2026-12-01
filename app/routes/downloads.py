@@ -6,12 +6,14 @@ from app.services.downloader import (
     download_audio,
     download_playlist,
     download_spotify_audio,
+    download_spotify_playlist,
     download_video,
 )
 from app.services.download_tasks import DownloadTaskManager
 from app.services.fetchtune_metadata import (
     FetchTuneMetadataError,
     get_spotify_track_metadata,
+    get_spotify_playlist_metadata,
 )
 from app.services.youtube import (
     YouTubeQueryError,
@@ -23,7 +25,7 @@ from app.utils.validators import (
     is_youtube_playlist_url,
     parse_video_quality,
     validate_audio_options,
-    validate_spotify_track_url,
+    validate_spotify_url,
     validate_video_format,
     validate_youtube_url,
 )
@@ -71,12 +73,16 @@ def metadata():
     url = data.get("url")
     if is_spotify_url(url):
         try:
-            track_id = validate_spotify_track_url(url)
+            kind, spotify_id = validate_spotify_url(url)
         except ValueError as exc:
             return _error_response("invalid_url", str(exc), 400)
 
         try:
-            spotify_metadata = get_spotify_track_metadata(track_id)
+            spotify_metadata = (
+                get_spotify_playlist_metadata(spotify_id)
+                if kind == "playlist"
+                else get_spotify_track_metadata(spotify_id)
+            )
         except FetchTuneMetadataError as exc:
             return _error_response("provider_error", str(exc), 502)
 
@@ -115,11 +121,15 @@ def start_download():
     spotify_metadata = None
     if spotify_url:
         try:
-            track_id = validate_spotify_track_url(spotify_url)
+            kind, spotify_id = validate_spotify_url(spotify_url)
         except ValueError as exc:
             return _error_response("invalid_url", str(exc), 400)
         try:
-            spotify_metadata = get_spotify_track_metadata(track_id)
+            spotify_metadata = (
+                get_spotify_playlist_metadata(spotify_id)
+                if kind == "playlist"
+                else get_spotify_track_metadata(spotify_id)
+            )
         except FetchTuneMetadataError as exc:
             return _error_response("provider_error", str(exc), 502)
         url = None
@@ -130,7 +140,17 @@ def start_download():
             return _error_response("invalid_url", str(exc), 400)
 
     media_type = data.get("media_type")
-    if spotify_metadata is not None and media_type == "audio":
+    if spotify_metadata is not None and spotify_metadata.get("is_playlist") is True:
+        if media_type != "audio":
+            return _error_response("invalid_media_type", "Playlists do Spotify só podem ser baixadas como áudio.", 400)
+        try:
+            audio_format, audio_quality = validate_audio_options(data.get("format", "mp3"), data.get("quality"))
+        except ValueError as exc:
+            return _error_response("invalid_options", str(exc), 400)
+        download_options = {"media_type": "audio", "audio_format": audio_format, "audio_quality": audio_quality}
+        download_function = download_spotify_playlist
+        download_args = (spotify_metadata,)
+    elif spotify_metadata is not None and media_type == "audio":
         try:
             audio_format, audio_quality = validate_audio_options(
                 data.get("format", "mp3"), data.get("quality")

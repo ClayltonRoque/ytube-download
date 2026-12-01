@@ -138,6 +138,65 @@ def download_spotify_audio(
     )
 
 
+def download_spotify_playlist(
+    metadata: dict[str, Any],
+    download_folder: str | Path,
+    media_type: str = "audio",
+    audio_format: str = "mp3",
+    audio_quality: int | str | None = None,
+    progress_hook: ProgressHook | None = None,
+) -> dict[str, Any]:
+    if media_type != "audio":
+        raise ValueError("Playlists do Spotify estão disponíveis apenas como áudio.")
+    tracks = metadata.get("tracks")
+    title = metadata.get("title")
+    if not isinstance(tracks, list) or not tracks:
+        raise MediaDownloadError("A playlist do Spotify não contém faixas disponíveis.")
+    if not isinstance(title, str) or not title.strip():
+        title = "Playlist do Spotify"
+    audio_format, audio_quality = validate_audio_options(audio_format, audio_quality)
+    safe_title = re.sub(r'[<>:"/\\|?*\x00-\x1f\x7f]', "", title)
+    safe_title = " ".join(safe_title.split()).strip(" .")[:180] or "playlist"
+    output_root = Path(download_folder)
+    playlist_folder = output_root / safe_title
+    playlist_folder.mkdir(parents=True, exist_ok=True)
+
+    for index, track in enumerate(tracks, start=1):
+        if not isinstance(track, dict):
+            continue
+
+        def report_track_progress(info: dict[str, Any], *, index=index) -> None:
+            if progress_hook is None:
+                return
+            progress_hook({
+                "is_playlist": True,
+                "status": info.get("status"),
+                "playlist_index": index,
+                "playlist_count": len(tracks),
+                "title": track.get("title") if isinstance(track.get("title"), str) else None,
+            })
+
+        download_spotify_audio(
+            track,
+            playlist_folder,
+            audio_format=audio_format,
+            audio_quality=audio_quality,
+            progress_hook=report_track_progress if progress_hook is not None else None,
+        )
+
+    files = sorted(path for path in playlist_folder.rglob("*") if path.is_file())
+    if not files:
+        raise MediaDownloadError("A playlist não contém arquivos para compactar.")
+    archive_path = output_root / f"{safe_title}.zip"
+    try:
+        with zipfile.ZipFile(archive_path, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+            for file_path in files:
+                archive.write(file_path, file_path.relative_to(playlist_folder))
+    except OSError as exc:
+        raise MediaDownloadError("Não foi possível compactar a playlist.") from exc
+    return {"filepath": str(archive_path), "title": safe_title, "ext": "zip"}
+
+
 def download_video(
     url: str,
     download_folder: str | Path,

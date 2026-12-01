@@ -100,11 +100,12 @@ if (form) {
 
         try {
             const url = new URL(value);
-            const allowedHost = provider === "spotify"
-                ? url.hostname === "i.scdn.co"
+            const allowedHost = url.hostname.endsWith(".ytimg.com")
+                || (provider === "spotify"
+                    ? url.hostname === "i.scdn.co"
                     || url.hostname.endsWith(".scdn.co")
                     || url.hostname.endsWith(".spotifycdn.com")
-                : url.hostname.endsWith(".ytimg.com");
+                    : false);
             if (url.protocol === "https:" && allowedHost) {
                 return url.href;
             }
@@ -405,12 +406,12 @@ if (form) {
 
     function showMetadata(provider, metadata) {
         const isSpotify = provider === "spotify";
-        const isPlaylist = provider === "youtube" && metadata.is_playlist === true;
+        const isPlaylist = metadata.is_playlist === true;
         currentMetadata = metadata;
         previewProvider.textContent = isSpotify
             ? "Spotify"
             : isPlaylist
-                ? "Playlist do YouTube"
+                ? (provider === "spotify" ? "Playlist do Spotify" : "Playlist do YouTube")
                 : "YouTube";
         title.textContent = metadata.title || "Título indisponível";
 
@@ -449,8 +450,9 @@ if (form) {
                 ? `Duração: ${formattedDuration}`
                 : "Duração indisponível";
 
-        spotifyActions.hidden = !isSpotify;
-        spotifyNotice.hidden = !isSpotify;
+        spotifyActions.hidden = !isSpotify || isPlaylist;
+        spotifyNotice.hidden = !isSpotify || isPlaylist;
+        spotifyNotice.textContent = "O áudio será localizado no YouTube e identificado com os metadados do Spotify.";
         if (isSpotify) {
             const spotifyUrl = getExternalUrl(
                 metadata.spotify_url,
