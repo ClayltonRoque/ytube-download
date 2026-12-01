@@ -16,3 +16,4 @@ downloads/*
 !downloads/.gitkeep
 
 *.md
+!README.md
