@@ -82,7 +82,8 @@ def test_download_audio_extracts_mp3_with_ffmpeg(youtube_dl_class, tmp_path):
     options = youtube_dl_class.call_args.args[0]
     assert options["format"] == "bestaudio/best"
     assert options["postprocessors"] == [
-        {"key": "FFmpegExtractAudio", "preferredcodec": "mp3"}
+        {"key": "FFmpegExtractAudio", "preferredcodec": "mp3"},
+        {"key": "FFmpegMetadata"},
     ]
     assert options["noplaylist"] is True
     youtube_dl.extract_info.assert_called_once_with(VIDEO_URL, download=True)
@@ -137,7 +138,8 @@ def test_download_audio_uses_selected_format_and_mp3_bitrate(
             "key": "FFmpegExtractAudio",
             "preferredcodec": "mp3",
             "preferredquality": "320",
-        }
+        },
+        {"key": "FFmpegMetadata"},
     ]
 
 
@@ -154,7 +156,8 @@ def test_download_audio_uses_selected_non_mp3_format(youtube_dl_class, tmp_path)
 
     options = youtube_dl_class.call_args.args[0]
     assert options["postprocessors"] == [
-        {"key": "FFmpegExtractAudio", "preferredcodec": "flac"}
+        {"key": "FFmpegExtractAudio", "preferredcodec": "flac"},
+        {"key": "FFmpegMetadata"},
     ]
 
 
@@ -309,6 +312,10 @@ def test_download_playlist_saves_tracks_in_folder_and_returns_zip(tmp_path):
     }
     options = youtube_dl_class.call_args.args[0]
     assert options["noplaylist"] is False
+    assert options["postprocessors"] == [
+        {"key": "FFmpegExtractAudio", "preferredcodec": "mp3"},
+        {"key": "FFmpegMetadata"},
+    ]
     assert options["outtmpl"] == str(
         playlist_folder / "%(title)s [%(id)s].%(ext)s"
     )

@@ -94,7 +94,7 @@ def download_audio(
         download_folder,
         {
             "format": "bestaudio/best",
-            "postprocessors": [postprocessor],
+            "postprocessors": [postprocessor, {"key": "FFmpegMetadata"}],
         },
         progress_hook,
     )
@@ -237,7 +237,7 @@ def download_playlist(
             postprocessor["preferredquality"] = str(audio_quality)
         media_options = {
             "format": "bestaudio/best",
-            "postprocessors": [postprocessor],
+            "postprocessors": [postprocessor, {"key": "FFmpegMetadata"}],
         }
     elif media_type == "video":
         video_format = validate_video_format(video_format)
